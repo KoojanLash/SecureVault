@@ -8,13 +8,13 @@ const db = require("../config/firebase");
 const router = express.Router();
 const SALT_ROUNDS = 12;
 
-// Prevent browsers/proxies from caching sensitive auth responses
+// in case the client caches the response we want to make sure that sensitive data is not cached
 router.use((req, res, next) => {
     res.set("Cache-Control", "no-store");
     next();
 });
 
-// Brute-force protection on login and registration
+// this is to prevent brute-force attacks on the login/register endpoints
 const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
     max: 5,
@@ -23,7 +23,7 @@ const authLimiter = rateLimit({
     legacyHeaders: false,
 });
 
-// Zod validation schemas
+// just some zod basic validation for the register and login endpoints I thought would make sense from zod's documentation
 const registerSchema = z.object({
     username: z
         .string()
@@ -31,7 +31,8 @@ const registerSchema = z.object({
         .min(3, "Username must be at least 3 characters.")
         .max(20, "Username must be at most 20 characters.")
         .regex(
-            /^[a-zA-Z0-9_]+$/,
+            /^[A-Za-z0-9_]+$/,
+            //I got this regex from claude - https://claude.ai/share/2a5ec00e-fdf6-468c-84cf-73d49710f9d3
             "Username can only contain letters, numbers, and underscores.",
         ),
     email: z
@@ -54,7 +55,7 @@ const loginSchema = z.object({
     password: z.string().min(8, "Password must be at least 8 characters."),
 });
 
-// Helper: fetch all users from Firebase RTDB
+// to fetch all users from Firebase realtime database
 async function getAllUsers() {
     const snapshot = await db.ref("users").once("value");
     return snapshot.val() || {};

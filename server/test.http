@@ -5,7 +5,7 @@ Content-Type: application/json
 {
     "username": "testuser",
     "email": "test@example.com",
-    "password": "Password123!"
+    "password": "MyPasswordhihi123!"
 }
 
 ### 2. Log in (sets the session cookie)
@@ -14,7 +14,7 @@ Content-Type: application/json
 
 {
     "email": "test@example.com",
-    "password": "Password123!"
+    "password": "MyPasswordhihi123!"
 }
 
 ### 3. Check active session (REST Client sends the cookie automatically)
