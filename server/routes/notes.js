@@ -1,6 +1,6 @@
 const express = require("express");
-const db = require(".../config/firebase");
-const {requireAuth} = require(".../middleware/auth");
+const db = require("../config/firebase");
+const {requireAuth} = require("../middleware/auth");
 const router = express.Router();
 
 // Requires a signed in user for every route in this file
@@ -62,6 +62,64 @@ router.post("/", async(req, res)=>{
         // Log technical details on server and send a short error to dashboard
         console.error("Failed to save note:", err.message);
         return res.status(500).json({error: "Could not save note."});
+    }
+});
+
+// Notes created with POST use firebase push id's, 20 chars long
+// IDs are checked before using it as part of database path
+router.param("id", (req, res, next, id)=>{
+    if(!/^[A-Za-z0-9_-]{20}$/.test(id)){
+        return res.status(400).json({error: "Invalid note ID."});
+    }
+    next();
+});
+
+// PUT /api/notes:id - Replace title and body of existing note
+router.put("/:id", async(req, res)=>{
+    const {title, body} = req.body ?? {};
+
+    // Apply same rules as POST
+    if(typeof title !== "string" || title.trim() === ""){
+        return res.status(400).json({error: "Please enter a title for your note"});
+    }
+
+    if(typeof body !== "string"){
+        return res.status(400).json({error: "The note body must be text"});
+    }
+
+    const changes = {title: title.trim(), body: body.trim()};
+
+    try{
+        const noteRef = db.ref("notes").child(req.params.id);
+
+        // Prevent deleted notes from being created again
+        const result = await noteRef.transaction((currentNote)=>{
+            if(currentNote === null){
+                return null;
+            }
+            return {...currentNote, ...changes};
+        });
+
+        if(!result.snapshot.exists()){
+            return res.status(404).json({error: "Note not found"});
+        }
+        return res.json({id: req.params.id, ...changes});
+    }catch(err){
+        console.error("Failed to update note:", err.message);
+        return res.status(500).json({error: "Could not update note"});
+    }
+});
+
+// DELETE /api/notes:id - Removes note from shared board
+router.delete("/:id", async(req, res)=>{
+    try{
+        const noteRef = db.ref("notes").child(req.params.id);
+        await noteRef.remove();
+
+        return res.status(204).end();
+    }catch(err){
+        console.error("Failed to delete note:", err.message);
+        return res.status(500).json({error: "Could not delete note"});
     }
 });
 
