@@ -74,8 +74,8 @@ router.param("id", (req, res, next, id)=>{
     next();
 });
 
-// PUT /api/notes:id - Replace title and body of existing note
-router.put("/:id", async(req, res)=>{
+// PUT & PATCH /api/notes/:id - Replace title and body of existing note
+async function updateNote(req, res) {
     const {title, body} = req.body ?? {};
 
     // Apply same rules as POST
@@ -108,7 +108,10 @@ router.put("/:id", async(req, res)=>{
         console.error("Failed to update note:", err.message);
         return res.status(500).json({error: "Could not update note"});
     }
-});
+}
+
+router.put("/:id", updateNote);
+router.patch("/:id", updateNote);
 
 // DELETE /api/notes:id - Removes note from shared board
 router.delete("/:id", async(req, res)=>{

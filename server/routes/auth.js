@@ -31,9 +31,9 @@ const registerSchema = z.object({
         .min(3, "Username must be at least 3 characters.")
         .max(20, "Username must be at most 20 characters.")
         .regex(
-            /^[A-Za-z0-9_]+$/,
-            //I got this regex from claude - https://claude.ai/share/2a5ec00e-fdf6-468c-84cf-73d49710f9d3
-            "Username can only contain letters, numbers, and underscores.",
+            /^[A-Za-z0-9_]+(?: [A-Za-z0-9_]+)*$/,
+            //I got this regex from claude - https://claude.ai/share/2a5ec00e-fdf6-468c-84cf-73d49710f9d3 
+            "Username can only contain letters, numbers, spaces, and underscores.",
         ),
     email: z
         .string()
@@ -63,7 +63,12 @@ async function getAllUsers() {
 
 // POST /api/auth/register
 router.post("/register", authLimiter, async (req, res) => {
-    const parsed = registerSchema.safeParse(req.body);
+    const payload = {
+        ...req.body,
+        username: req.body.username || req.body.name,
+    };
+
+    const parsed = registerSchema.safeParse(payload);
     if (!parsed.success) {
         return res.status(400).json({ error: parsed.error.issues[0].message });
     }
@@ -81,9 +86,7 @@ router.post("/register", authLimiter, async (req, res) => {
         if (existingUser) {
             return res
                 .status(409)
-                .json({
-                    error: "An account with that email or username already exists.",
-                });
+                .json({ error: "An account with that email or username already exists." });
         }
 
         const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
@@ -97,9 +100,23 @@ router.post("/register", authLimiter, async (req, res) => {
             createdAt: new Date().toISOString(),
         });
 
-        return res.status(201).json({
-            message: "Account created successfully.",
-            user: { id, username, email },
+        // we want to allow the user to be logged in immediately after registration, so we regenerate the session and set the user info in the session
+        req.session.regenerate((err) => {
+            if (err) {
+                console.error("Session regenerate error:", err);
+                return res
+                    .status(500)
+                    .json({ error: "Account created, but could not start session." });
+            }
+
+            req.session.userId = id;
+            req.session.username = username;
+            req.session.email = email;
+
+            return res.status(201).json({
+                message: "Account created successfully.",
+                user: { id, username, email },
+            });
         });
     } catch (err) {
         console.error("Register error:", err);
