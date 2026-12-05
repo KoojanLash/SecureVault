@@ -38,6 +38,22 @@ app.get('/api/health', (req, res) => {
     res.json({ status: 'ok' });
 });
 
+// HTTP caching headers (Express generates ETags automatically for JSON responses)
+app.use('/api/auth', (req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+});
+
+app.use('/api/notes', (req, res, next) => {
+    if (req.method === 'GET') {
+        // private and restricted only to the user's browser
+        // forces ETag revalidation
+        res.set('Cache-Control', 'private, no-cache');
+    } else {
+        res.set('Cache-Control', 'no-store');
+    }
+    next();
+});
 const authRoutes = require('./routes/auth');
 app.use('/api/auth', authRoutes);
 
